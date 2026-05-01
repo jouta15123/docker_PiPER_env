@@ -43,7 +43,9 @@ setup_env_user () {
     GROUP_ID=$4
 
     ## Create user
-    useradd -m $USER
+    if ! id -u $USER >/dev/null 2>&1; then
+        useradd -m $USER
+    fi
 
     ## Copy zsh/sh configs
     cp /root/.profile /home/$USER/
@@ -101,23 +103,23 @@ setup_env_user () {
   sudo adduser $USER video
   sudo chmod 777 /root
 
-  chown $USER /home/$USER/.pyenv/shims
-  chown $USER /home/$USER/.pyenv/version
-  chown $USER /home/$USER/.ipython -R
+  [ -e /home/$USER/.pyenv/shims ] && chown $USER /home/$USER/.pyenv/shims
+  [ -e /home/$USER/.pyenv/version ] && chown $USER /home/$USER/.pyenv/version
+  [ -d /home/$USER/.ipython ] && chown $USER /home/$USER/.ipython -R
   # chmod 755 /home/$USER/.ipython/ -r
   # chown hikaru-s /home/hikaru-s/.pyenv/shims
           # ROS
-    echo "source /home/$USER/catkin_ws/devel/setup.bash" >> /root/.bashrc
+    echo "[ -f /home/$USER/catkin_ws/devel/setup.bash ] && source /home/$USER/catkin_ws/devel/setup.bash" >> /root/.bashrc
     sudo mkdir /home/$USER/.ros/
     sudo chmod -R 777 /home/$USER/.ros/
-    echo "source /home/$USER/catkin_ws/devel/setup.bash" >> /root/.bashrc
+    echo "[ -f /home/$USER/catkin_ws/devel/setup.bash ] && source /home/$USER/catkin_ws/devel/setup.bash" >> /root/.bashrc
     sudo mkdir /home/$USER/.rviz/
     sudo chmod -R 777 /home/$USER/.rviz/
     # MuJoCo & mujoco-py 
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:/home/$USER/.mujoco/mujoco200/bin
-    sudo cp -r /root/.mujoco/ /home/$USER/
-    sudo chmod -R 777 /home/$USER/.mujoco/
-    sudo chmod -R 777 /usr/local/lib/python3.8/dist-packages/mujoco_py*
+    [ -d /root/.mujoco ] && sudo cp -r /root/.mujoco/ /home/$USER/
+    [ -d /home/$USER/.mujoco ] && sudo chmod -R 777 /home/$USER/.mujoco/
+    compgen -G "/usr/local/lib/python3.8/dist-packages/mujoco_py*" >/dev/null && sudo chmod -R 777 /usr/local/lib/python3.8/dist-packages/mujoco_py*
     sudo mkdir /home/$USER/.cache
     sudo chmod -R 777 /home/$USER/.cache/
 
@@ -126,7 +128,7 @@ setup_env_user () {
     sudo chmod -R 777 /dev/input
 
     # Isaac
-    sudo cp -r /root/isaacgym/ /home/$USER/isaacgym
+    [ -d /root/isaacgym ] && sudo cp -r /root/isaacgym/ /home/$USER/isaacgym
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/home/shunsuke-a/.mujoco/mujoco210/bin
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/lib/nvidia
 

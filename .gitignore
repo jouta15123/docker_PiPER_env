@@ -1,0 +1,18 @@
+.codex
+
+# Docker / ROS workspace build outputs
+catkin_ws/build/
+catkin_ws/devel/
+catkin_ws/log/
+
+double_PiPER/build/
+double_PiPER/devel/
+double_PiPER/log/
+
+piper_ros/build/
+piper_ros/install/
+piper_ros/log/
+
+# Python cache
+__pycache__/
+*.pyc

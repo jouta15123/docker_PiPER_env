@@ -1,5 +1,22 @@
 # docker-PiPer-env
 
+## 0. 2026-05-01 修正メモ
+Ubuntu 20.04 / ROS Noetic 環境を現在の apt repository 状況でもビルドできるように、Dockerfile と起動スクリプトを調整した。
+
+主な変更点:
+- ROS の apt key 登録を `apt-key adv` から keyring + `signed-by` 方式に変更。
+- RealSense は Intel 公式 apt repository を直接使わず、ROS Noetic の `ros-noetic-librealsense2` / `ros-noetic-realsense2-camera` / `ros-noetic-realsense2-description` を使う形に変更。
+- `python-openssl` を Ubuntu 20.04 向けの `python3-openssl` に変更。
+- `libsdl-dev` を `libsdl1.2-dev` に変更し、`universe` repository を有効化。
+- Noetic/Focal で見つからず build を止めやすい `ros-noetic-cv-camera*` と `ros-noetic-object-recognition*` を削除。
+- CAN 用の `ethtool` / `iproute2` / `can-utils` を `apt-get` で入れるように統一。
+- `run.sh` はコンテナ内ユーザーを `/home/rllab` に統一し、ホストのリポジトリ全体を `/home/rllab/docker_PiPER_env_ver2` に mount するように変更。
+- SSH/headless 環境でも確認できるように、`piper_description` の display launch に `use_gui` / `use_rviz` 引数を追加。
+
+RealSense の注意:
+- 現在の構成では ROS wrapper を優先し、`librealsense2-utils` や `librealsense2-dev` を Intel repo から直接入れていない。
+- `realsense-viewer` や librealsense C++ 直接開発が必要になった場合は、コンテナ内または別ブランチで追加検証する。
+
 ## 1. Preriminay
 手順1: Dockerfileおよびrun.sh内で定義されている`USR_NAME`変数を任意のユーザー名で設定
 <Dockerfile>
@@ -37,6 +54,14 @@ sh run.sh
 ```
 set_sdk
 ```
+現在の Dockerfile では `piper_sdk` は build 時に `pip3 install piper_sdk` で導入済み。まずは以下で確認・ビルドする。
+```
+python3 -c "import piper_sdk; print('piper_sdk ok')"
+cd ~/docker_PiPER_env_ver2/double_PiPER
+catkin_make
+source devel/setup.bash
+```
+`set_sdk` は、`piper_sdk` を GitHub の `1_0_0_beta` branch から clone して入れ直したい場合に使う。
 
 手順4: PiPERのUSB接続(CAN)を認識しているか確認する。
 ```
@@ -222,3 +247,45 @@ ROSのラウンチやトピックがうまく表示されないときは、ros�
 ```
 sorc_devel
 ```
+
+### 実機なし・GUIなしで確認した項目
+PiPER 実機がない状態でも、以下は確認可能。
+
+```
+cd ~/docker_PiPER_env_ver2/double_PiPER
+catkin_make
+source devel/setup.bash
+
+python3 -c "import piper_sdk; print('piper_sdk ok')"
+python3 -c "import rospy, cv2, numpy; print('python deps ok')"
+
+rospack find piper
+rospack find piper_msgs
+rospack find piper_description
+
+rosmsg show piper_msgs/PosCmd
+rosmsg show piper_msgs/PiperStatusMsg
+rossrv show piper_msgs/Enable
+```
+
+SSH や headless Docker 環境では RViz / joint_state_publisher_gui は表示できないため、以下のように GUI を無効化して起動する。
+
+```
+roslaunch piper_description display_xacro.launch use_gui:=false use_rviz:=false
+```
+
+別 terminal から確認:
+
+```
+sudo docker exec -it piper-env-image2 bash
+sorc_devel
+rostopic list
+rostopic echo -n1 /joint_states
+rosparam get /robot_description | head
+```
+
+確認済みの正常例:
+- `/joint_states`, `/tf`, `/tf_static` が出る。
+- `/joint_states` に `joint1` から `joint8` まで publish される。
+- `/robot_description` に PiPER の URDF が入る。
+- `docker exec` はホスト側で実行する。コンテナ内には `docker` command は入っていない。

@@ -12,6 +12,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 #####################################################
 # General settings
 #####################################################
+RUN apt-get -y update && apt-get install -y software-properties-common && \
+	add-apt-repository -y universe
+
 RUN apt-get -y update && apt-get install -y \
 	tzdata \
 	gosu \
@@ -42,7 +45,10 @@ RUN apt-get -y update && apt-get install -y \
 	libffi-dev \
 	liblzma-dev \
 	git \
-	python-openssl \
+	python3-openssl \
+	lsb-release \
+	gnupg \
+	ca-certificates \
 	terminator \
 	locales \
 	xterm \
@@ -69,8 +75,11 @@ ENV TZ=Asia/Tokyo
 #####################################################
 # ROS settings
 #####################################################
-RUN sh -c 'echo "deb http://packages.ros.org/ros/ubuntu $(lsb_release -sc) main" > /etc/apt/sources.list.d/ros-latest.list'
-RUN apt-key adv --keyserver 'hkp://keyserver.ubuntu.com:80' --recv-key C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654
+RUN install -d -m 0755 /usr/share/keyrings && \
+    curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | \
+      gpg --dearmor --batch --yes -o /usr/share/keyrings/ros-archive-keyring.gpg && \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros/ubuntu $(lsb_release -sc) main" \
+      > /etc/apt/sources.list.d/ros-latest.list
 RUN apt-get update && apt-get install -y libfcl* \
                        libglew-dev \
                        ros-noetic-desktop-full \
@@ -79,7 +88,6 @@ RUN apt-get update && apt-get install -y libfcl* \
                        ros-noetic-moveit* \
                        ros-noetic-usb-cam* \
                        ros-noetic-image-view* \
-                       ros-noetic-cv-camera* \
                        ros-noetic-joint* \
                        ros-noetic-graph* \
                        ros-noetic-ros-controller* \
@@ -89,7 +97,6 @@ RUN apt-get update && apt-get install -y libfcl* \
                        ros-noetic-rosbridge-server* \
                        ros-noetic-octomap* \
                        ros-noetic-geometric* \
-                       ros-noetic-object-recognition* \
                        ros-noetic-srdfdom* \
                        ros-noetic-ompl* \
                        ros-noetic-sbpl* \
@@ -106,7 +113,7 @@ RUN apt-get update && apt-get install -y libfcl* \
                        python3-serial \
                        cmake gcc g++ qt5-qmake qtbase5-dev \
                        libusb-dev libftdi-dev \
-                       libsdl-dev \
+                       libsdl1.2-dev \
                        libsdl-image1.2-dev \
                        python3-defusedxml python3-vcstool \
                        ros-noetic-control-toolbox \
@@ -134,7 +141,7 @@ RUN echo "" >> /root/.bashrc
 RUN echo "# ROS settings" >> /root/.bashrc
 RUN echo "export ROSLAUNCH_SSH_UNKNOWN=1" >> /root/.bashrc
 RUN echo "source /opt/ros/noetic/setup.bash" >> /root/.bashrc
-RUN echo "source /home/${USR_NAME}/catkin_ws/devel/setup.bash" >> /root/.bashrc
+RUN echo "[ -f /home/${USR_NAME}/catkin_ws/devel/setup.bash ] && source /home/${USR_NAME}/catkin_ws/devel/setup.bash" >> /root/.bashrc
 
 RUN rosdep init && rosdep update
 
@@ -143,18 +150,10 @@ RUN rosdep init && rosdep update
 #####################################################
 # realsense settings
 #####################################################
-RUN apt-get update 
-RUN apt-get install -y software-properties-common
-RUN apt-key adv --keyserver keyserver.ubuntu.com \
-                --recv-key F6E65AC044F831AC80A06380C8B3A55A6F3EFCDE || \
-    apt-key adv --keyserver hkp://keyserver.ubuntu.com:80 \
-                --recv-key F6E65AC044F831AC80A06380C8B3A55A6F3EFCDE
-RUN add-apt-repository "deb https://librealsense.intel.com/Debian/apt-repo $(lsb_release -cs) main" -u
-RUN apt-get install -y librealsense2-dkms \
-                       librealsense2-utils \
-                       librealsense2-dev \
-                       librealsense2-dbg
-RUN apt-get install -y ros-noetic-realsense2-camera
+RUN apt-get update && apt-get install -y \
+    ros-noetic-librealsense2 \
+    ros-noetic-realsense2-camera \
+    ros-noetic-realsense2-description
 
 
 
@@ -239,9 +238,10 @@ RUN apt-get install -y ros-noetic-rosserial*
 RUN pip3 install python-can
 RUN pip3 install piper_sdk
 RUN pip3 install empy==3.3.4
-RUN apt -y install ethtool
-RUN apt -y install iproute2
-RUN apt -y install can-utils
+RUN apt-get update && apt-get install -y \
+    ethtool \
+    iproute2 \
+    can-utils
 
 
 RUN useradd -ms /bin/bash $USR_NAME
@@ -296,6 +296,3 @@ ENTRYPOINT ["/entrypoint_setup.sh"]
 
 # SHELL ["/bin/bash", "-l", "-c"]
 CMD ["terminator"]
-
-
-

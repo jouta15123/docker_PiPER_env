@@ -1,18 +1,27 @@
 <launch>
   <arg name="model" />
   <arg name="rviz_config" default="$(find piper_description)/rviz/piper_no_gripper.rviz" />
+  <arg name="use_gui" default="true" />
+  <arg name="use_rviz" default="true" />
   <param
     name="robot_description"
     textfile="$(find piper_description)/urdf/piper_no_gripper_description.urdf" />
   <node
+    if="$(arg use_gui)"
     name="joint_state_publisher_gui"
     pkg="joint_state_publisher_gui"
     type="joint_state_publisher_gui" />
+  <node
+    unless="$(arg use_gui)"
+    name="joint_state_publisher"
+    pkg="joint_state_publisher"
+    type="joint_state_publisher" />
   <node
     name="$(anon robot_state_publisher)"
     pkg="robot_state_publisher"
     type="robot_state_publisher" />
   <node
+    if="$(arg use_rviz)"
     name="rviz"
     pkg="rviz"
     type="rviz"
